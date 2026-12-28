@@ -452,8 +452,41 @@ copyinstr(pagetable_t pagetable, char *dst, uint64 srcva, uint64 max)
 uint64
 vmfault(pagetable_t pagetable, uint64 va, int read)
 {
-  // TODO(C2): implement lazy allocation on page fault.
-  return 0;
+  struct proc *p = myproc();
+  pte_t *pte;
+  char *mem;
+
+  // Both read and write faults allocate an RW page.
+  (void)read;
+
+  // Check the faulting virtual address.
+  if(va >= MAXVA || va >= p->sz)
+    return 0;
+
+  // Round down to the page boundary.
+  va = PGROUNDDOWN(va);
+
+  // Do not remap an existing page.
+  pte = walk(pagetable, va, 0);
+  if(pte != 0 && (*pte & PTE_V))
+    return 0;
+
+  // Allocate a physical page.
+  mem = kalloc();
+  if(mem == 0)
+    return 0;
+
+  // Initialize the new page.
+  memset(mem, 0, PGSIZE);
+
+  // Establish a user-readable and writable mapping.
+  if(mappages(pagetable, va, PGSIZE,
+              (uint64)mem, PTE_R | PTE_W | PTE_U) != 0){
+    kfree(mem);
+    return 0;
+  }
+
+  return (uint64)mem;
 }
 
 int
