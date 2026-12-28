@@ -121,9 +121,74 @@ sys_vmprint(void)
 }
 
 // TODO: print pte\pa pages\offset\PA for the given virtual address.
+static void
+lookup_hex(uint64 value, char *buf)
+{
+  char digits[] = "0123456789abcdef";
+  char tmp[16];
+  int i = 0;
+  int j = 0;
+
+  do {
+    tmp[i++] = digits[value & 15];
+    value >>= 4;
+  } while(value);
+
+  buf[j++] = '0';
+  buf[j++] = 'x';
+
+  while(i > 0)
+    buf[j++] = tmp[--i];
+
+  buf[j] = 0;
+}
+
 uint64
 sys_vmlookup(void)
 {
-    //struct proc *p = myproc(); 
-    return 0;
+  struct proc *p = myproc();
+  uint64 va;
+  pte_t *pte;
+  uint64 pa_page;
+  uint64 offset;
+  uint64 pa;
+  char buf[19];
+
+  argaddr(0, &va);
+
+  if(va >= MAXVA){
+    lookup_hex(va, buf);
+    printf("VA %s: not mapped\n", buf);
+    return -1;
+  }
+
+  pte = walk(p->pagetable, va, 0);
+
+  if(pte == 0 || (*pte & PTE_V) == 0 ||
+     (*pte & (PTE_R | PTE_W | PTE_X)) == 0){
+    lookup_hex(va, buf);
+    printf("VA %s: not mapped\n", buf);
+    return -1;
+  }
+
+  pa_page = PTE2PA(*pte);
+  offset = va & (PGSIZE - 1);
+  pa = pa_page + offset;
+
+  lookup_hex(va, buf);
+  printf("VA       : %s\n", buf);
+
+  lookup_hex(*pte, buf);
+  printf("PTE      : %s\n", buf);
+
+  lookup_hex(pa_page, buf);
+  printf("PA page  : %s\n", buf);
+
+  lookup_hex(offset, buf);
+  printf("offset   : %s\n", buf);
+
+  lookup_hex(pa, buf);
+  printf("PA       : %s\n", buf);
+
+  return 0;
 }
